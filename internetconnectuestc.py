@@ -11,7 +11,7 @@
   UESTC_PASSWORD           - 密码 (必填)
   UESTC_HOST               - 备用 ping 地址 (默认 223.5.5.5, 仅旧逻辑用)
   UESTC_WAIT_TIME          - 主循环检测间隔秒数 (默认 10)
-  UESTC_PORTAL_BASE        - 门户基址 (默认 http://110.184.24.61)
+  UESTC_PORTAL_BASE        - 门户基址 (默认 http://182.150.111.149)
   UESTC_HEARTBEAT_INTERVAL - 在线状态心跳间隔秒数 (默认 60)
   UESTC_SESSION_CACHE_ENABLED - 启用本地会话缓存, 重启后复用 sessionId (默认 1)
   UESTC_SESSION_STATE_PATH    - 本地会话缓存文件路径
@@ -171,7 +171,7 @@ class ConnectRequests:
     """基于 requests 的校园网自动认证 (锐捷 SAM 5.0 CAS SSO, 无 Selenium 依赖)"""
 
     # 默认门户基址 (学校新门户)
-    DEFAULT_PORTAL_BASE = "http://110.184.24.61"
+    DEFAULT_PORTAL_BASE = "http://182.150.111.149"
     # CAS SSO 登录路径
     CAS_LOGIN_PATH = "/cas-sso/login"
     # 工作流节点查询
@@ -626,14 +626,8 @@ class ConnectRequests:
         return False, last
 
     def _next_backoff_delay(self) -> float:
-        """认证失败后的指数退避 (base=waitime, 翻倍至 backoff_max), 加抖动避免同步。"""
-        base = max(self.waitime, 5)
-        if self._auth_backoff <= 0:
-            self._auth_backoff = base
-        else:
-            self._auth_backoff = min(self.backoff_max, self._auth_backoff * 2)
-        jitter = random.uniform(0, self._auth_backoff * 0.3)
-        return min(float(self.backoff_max), self._auth_backoff + jitter)
+        """认证失败后的固定重试间隔 (等于 waitime, 默认 10s, 不做指数退避)。"""
+        return float(max(self.waitime, 5))
 
     def acquire_single_instance_lock(self) -> bool:
         """用 Windows 命名互斥量保证只有一个实例运行。
@@ -1013,6 +1007,12 @@ class ConnectRequests:
                     self.session_id = new_session_id
                     changed = True
                     self.logger.info(f"AC 重定向捕获到新 sessionId: {self._mask_value(self.session_id)}")
+                if (new_session_id or new_user_ip or new_nas_ip) and parsed.scheme in ("http", "https") and parsed.netloc:
+                    new_base = f"{parsed.scheme}://{parsed.netloc}"
+                    if new_base != self.portal_base and "portal" in parsed.path.lower():
+                        self.logger.info(f"AC 重定向更新门户基址: {self.portal_base} -> {new_base}")
+                        self.portal_base = new_base
+                        changed = True
                 if changed:
                     self.logger.debug(f"AC 探测命中: {self._sanitize_log_text(probe_url)} -> {self._sanitize_log_text(resp.url)}")
                     self._save_session_state("(AC 重定向捕获)")
@@ -1267,7 +1267,7 @@ class ConnectRequests:
                         continue
                 else:
                     delay = self._next_backoff_delay()
-                    self.logger.error(f"[周期#{cycle}] 认证失败, {delay:.0f}s 后重试 (指数退避)")
+                    self.logger.error(f"[周期#{cycle}] 认证失败, {delay:.0f}s 后重试 (固定间隔)")
                     time.sleep(delay)
                     continue
 

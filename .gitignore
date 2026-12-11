@@ -3,6 +3,11 @@ CLAUDE.md
 __pycache__/
 *.py[cod]
 *.log
+*.log.*
+
+# 本地备份与计划任务脚本（含本机路径/个人配置，禁止入库）
+backup/
+task-setup/
 
 # 本地虚拟环境
 .venv/
