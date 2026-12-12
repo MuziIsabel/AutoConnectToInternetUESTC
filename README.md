@@ -70,6 +70,10 @@ pyinstaller -F -w --clean --noconfirm --collect-data certifi --collect-submodule
 
 ## 更新日志
 
+- **V4.2**：门户自适应与重试策略优化
+  - 默认门户基址更新为 `http://182.150.111.149`
+  - AC 重定向捕获会话参数时自动同步更新门户基址，学校更换门户 IP 时无需手动修改配置
+  - 认证失败重试由指数退避改为固定间隔（按 `UESTC_CHECK_INTERVAL`，默认 10s），断网恢复更快
 - **V4.1**：稳定性增强
   - 联网探测改用 HTTP `generate_204`（captive-portal detection），避免"ping 通但上不了网"的假在线误判
   - 连续探测失败阈值（默认 2 次）后才触发认证，避免单次抖动误判
